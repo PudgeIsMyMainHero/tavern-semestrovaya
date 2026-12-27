@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:taverna_maui"
+             x:Class="taverna_maui.GamePage"
+             BackgroundColor="#24160F"
+             Title="">
+
+    <ContentPage.Resources>
+        <Color x:Key="Wood">#38251B</Color>
+        <Color x:Key="Gold">#B98A48</Color>
+        <Color x:Key="GoldLight">#EBD09A</Color>
+        <Color x:Key="Parchment">#EBD6AE</Color>
+        <Color x:Key="Wine">#78352D</Color>
+        <Color x:Key="TextLight">#F1E2C6</Color>
+        <Color x:Key="TextMuted">#BCA789</Color>
+
+        <local:PathToImageConverter x:Key="PathToImage" />
+
+        <Style x:Key="SectionTitle" TargetType="Label">
+            <Setter Property="FontFamily" Value="Georgia" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{StaticResource GoldLight}" />
+        </Style>
+
+        <Style x:Key="TavernButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{StaticResource Wine}" />
+            <Setter Property="TextColor" Value="{StaticResource GoldLight}" />
+            <Setter Property="FontFamily" Value="Georgia" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="BorderColor" Value="{StaticResource Gold}" />
+            <Setter Property="BorderWidth" Value="1" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="MinimumHeightRequest" Value="36" />
+        </Style>
+    </ContentPage.Resources>
+
+    <!-- Всё в одной ячейке: слой 1 - игровой экран, слой 2 - крупный просмотр карты по наведению -->
+    <Grid>
+
+        <!-- ===== Слой 1: игровой экран. Рассчитан на окно от 1280x720 ===== -->
+        <Grid Padding="8" RowSpacing="5"
+              RowDefinitions="Auto,Auto,*,Auto,Auto">
+
+            <!-- Этап и подсказка -->
+            <Border Grid.Row="0" BackgroundColor="{StaticResource Wood}" Stroke="#805A37" Padding="10,6">
+                <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="1">
+                    <Label Text="{Binding Status}" FontFamily="Georgia" FontSize="16" FontAttributes="Bold"
+                           TextColor="{StaticResource GoldLight}" LineBreakMode="WordWrap" />
+                    <Label Text="{Binding Hint}" FontSize="12" TextColor="{StaticResource TextLight}"
+                           LineBreakMode="WordWrap" />
+                    <Label Text="{Binding LastError}" FontSize="12" FontAttributes="Bold"
+                           TextColor="#F08A7A" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Игроки -->
+            <CollectionView Grid.Row="1" ItemsSource="{Binding Players}" SelectionMode="None" HeightRequest="76">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border WidthRequest="300" Padding="7,5"
+                                BackgroundColor="#493126" Stroke="#93683C" StrokeThickness="1.5">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsMe}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="#60442B" />
+                                    <Setter Property="Stroke" Value="#E6BD69" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="Stroke" Value="#A8C978" />
+                                    <Setter Property="StrokeThickness" Value="3" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsOut}" Value="True">
+                                    <Setter Property="Opacity" Value="0.35" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding Click}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="48,*" ColumnSpacing="8">
+                                <Image Source="{Binding Portrait}" Aspect="AspectFill"
+                                       WidthRequest="48" HeightRequest="60" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                    <Label Text="{Binding Title}" FontFamily="Georgia" FontSize="12"
+                                           FontAttributes="Bold" TextColor="{StaticResource GoldLight}"
+                                           LineBreakMode="TailTruncation" MaxLines="1" />
+                                    <Label Text="{Binding Stats}" FontSize="11" TextColor="{StaticResource TextLight}"
+                                           LineBreakMode="TailTruncation" MaxLines="1" />
+                                    <Label Text="{Binding Cards}" FontSize="10" TextColor="{StaticResource TextMuted}"
+                                           LineBreakMode="TailTruncation" MaxLines="1" />
+                                    <Label Text="{Binding Marker}" FontSize="10" FontAttributes="Bold"
+                                           TextColor="#E7B55E" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <!-- Стол: слева колоды, по центру последняя сыгранная карта, справа цепочка и азарт -->
+            <Border Grid.Row="2" BackgroundColor="#593A27" Stroke="#A47743" StrokeThickness="2" Padding="8">
+                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="16">
+
+                    <VerticalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
+                        <Label Text="КОЛОДА ВЫПИВКИ" Style="{StaticResource SectionTitle}" />
+                        <Label Text="{Binding TableText}" FontSize="14" TextColor="{StaticResource TextLight}" />
+                        <Label Text="РАСКРЫТА" Style="{StaticResource SectionTitle}" Margin="0,8,0,0"
+                               IsVisible="{Binding HasRevealedDrinks}" />
+                        <FlexLayout Wrap="Wrap" JustifyContent="Start"
+                                    BindableLayout.ItemsSource="{Binding RevealedDrinks}"
+                                    IsVisible="{Binding HasRevealedDrinks}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate>
+                                    <Border WidthRequest="64" HeightRequest="92" Padding="1" Margin="0,0,6,6"
+                                            BackgroundColor="#2B1B14" Stroke="#E6BD69" StrokeThickness="1.5">
+                                        <Border.StrokeShape><RoundRectangle CornerRadius="4" /></Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <PointerGestureRecognizer PointerEnteredCommand="{Binding Hover}"
+                                                                      PointerExitedCommand="{Binding Unhover}" />
+                                        </Border.GestureRecognizers>
+                                        <Image Source="{Binding ImagePath, Converter={StaticResource PathToImage}}"
+                                               Aspect="AspectFit" />
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                    </VerticalStackLayout>
+
+                    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="3">
+                        <Label Text="ПОСЛЕДНЯЯ СЫГРАННАЯ" Style="{StaticResource SectionTitle}"
+                               HorizontalOptions="Center" />
+                        <Border Grid.Row="1" Padding="3" BackgroundColor="#2B1B14"
+                                Stroke="#E6BD69" StrokeThickness="2" IsVisible="{Binding HasLastCard}">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <PointerGestureRecognizer PointerEnteredCommand="{Binding ShowLastCommand}"
+                                                          PointerExitedCommand="{Binding HidePreviewCommand}" />
+                            </Border.GestureRecognizers>
+                            <Image Source="{Binding LastCardImagePath, Converter={StaticResource PathToImage}}"
+                                   Aspect="AspectFit" />
+                        </Border>
+                        <VerticalStackLayout Grid.Row="2" Spacing="0">
+                            <Label Text="{Binding LastCardName}" FontFamily="Georgia" FontSize="13"
+                                   FontAttributes="Bold" TextColor="{StaticResource GoldLight}"
+                                   HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" MaxLines="1" />
+                            <Label Text="{Binding LastCardBy}" FontSize="11" TextColor="{StaticResource TextMuted}"
+                                   HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <VerticalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center">
+                        <Label Text="ЦЕПОЧКА КАРТ" Style="{StaticResource SectionTitle}" />
+                        <Label Text="{Binding StackText}" FontSize="13" TextColor="{StaticResource TextLight}"
+                               LineBreakMode="WordWrap" />
+                        <Label Text="РАУНД АЗАРТА" Style="{StaticResource SectionTitle}" Margin="0,8,0,0"
+                               IsVisible="{Binding IsRound}" />
+                        <Label Text="{Binding PotText}" FontSize="14" TextColor="{StaticResource TextLight}"
+                               IsVisible="{Binding IsRound}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+
+            <!-- Рука -->
+            <Border Grid.Row="3" BackgroundColor="#38251B" Stroke="#93683C" StrokeThickness="1.5" Padding="4">
+                <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
+                <Grid RowDefinitions="Auto,Auto" RowSpacing="2">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="ВАША РУКА" Style="{StaticResource SectionTitle}" />
+                        <Label Grid.Column="1" Text="Наведите курсор на карту, чтобы прочитать её крупно"
+                               FontSize="11" TextColor="{StaticResource TextMuted}" VerticalOptions="Center" />
+                    </Grid>
+                    <CollectionView Grid.Row="1" ItemsSource="{Binding Hand}" SelectionMode="None"
+                                    HeightRequest="240">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout Orientation="Horizontal" ItemSpacing="10" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border WidthRequest="165" HeightRequest="230" Margin="0,8,0,2" Padding="0"
+                                        BackgroundColor="Transparent" Stroke="Transparent" StrokeThickness="3">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding Playable}" Value="True">
+                                            <Setter Property="Stroke" Value="#91B76B" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Border" Binding="{Binding Playable}" Value="False">
+                                            <Setter Property="Opacity" Value="0.6" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Border" Binding="{Binding Marked}" Value="True">
+                                            <Setter Property="Stroke" Value="#E2A04E" />
+                                            <Setter Property="TranslationY" Value="-8" />
+                                            <Setter Property="Opacity" Value="1" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding Click}" />
+                                        <PointerGestureRecognizer PointerEnteredCommand="{Binding Hover}"
+                                                                  PointerExitedCommand="{Binding Unhover}" />
+                                    </Border.GestureRecognizers>
+                                    <Image Source="{Binding ImagePath, Converter={StaticResource PathToImage}}"
+                                           Aspect="AspectFit" />
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Border>
+
+            <!-- Кнопки текущего этапа -->
+            <FlexLayout Grid.Row="4" Direction="Row" Wrap="Wrap" JustifyContent="Center" AlignItems="Center">
+                <Button Text="Сбросить и добрать" Style="{StaticResource TavernButton}"
+                        Command="{Binding DiscardCommand}" IsVisible="{Binding CanDiscard}" Margin="3" />
+                <Button Text="Пропустить действие" Style="{StaticResource TavernButton}"
+                        Command="{Binding SkipCommand}" IsVisible="{Binding CanSkip}" Margin="3" />
+                <Button Text="Кутить" Style="{StaticResource TavernButton}"
+                        Command="{Binding CarouseCommand}" IsVisible="{Binding CanCarouse}" Margin="3" />
+                <Button Text="Пас" Style="{StaticResource TavernButton}"
+                        Command="{Binding PassCommand}" IsVisible="{Binding CanPass}" Margin="3" />
+                <Button Text="Пас в раунде азарта" Style="{StaticResource TavernButton}"
+                        Command="{Binding PassGambleCommand}" IsVisible="{Binding CanPassGamble}" Margin="3" />
+                <Button Text="Отмена выбора цели" Style="{StaticResource TavernButton}"
+                        Command="{Binding CancelCommand}" IsVisible="{Binding IsChoosingTarget}" Margin="3" />
+            </FlexLayout>
+        </Grid>
+
+        <!-- ===== Слой 2: крупная карта по наведению. Клики пропускает насквозь ===== -->
+        <Border IsVisible="{Binding HasPreview}" InputTransparent="True"
+                HorizontalOptions="Center" VerticalOptions="Fill" Margin="0,10"
+                BackgroundColor="#E62B1B14" Stroke="#E6BD69" StrokeThickness="3" Padding="6">
+            <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
+            <Image Source="{Binding PreviewImagePath, Converter={StaticResource PathToImage}}"
+                   Aspect="AspectFit" InputTransparent="True" />
+        </Border>
+    </Grid>
+</ContentPage>
